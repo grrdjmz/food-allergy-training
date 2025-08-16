@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Food Allergy Training + Quiz + Logs</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#111827; --muted:#94a3b8; --text:#e5e7eb;
+    --accent:#22c55e; --accent-2:#ef4444; --primary:#38bdf8; --focus:#fbbf24;
+    --green-bg: rgba(34,197,94,.12); --red-bg: rgba(239,68,68,.10);
+  }
+  *{ box-sizing:border-box }
+  body{
+    margin:0; font-family: ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;
+    color:var(--text); background: radial-gradient(1200px 600px at 80% -10%, #1f2937 0%, var(--bg) 55%);
+  }
+  .wrap{ min-height:100svh; display:grid; place-items:center; padding:24px; }
+  .app{ width:min(1000px,100%); background:linear-gradient(180deg,#0b1226,var(--card));
+        border:1px solid #1f2a44; border-radius:16px; padding:28px; box-shadow:0 20px 60px rgba(0,0,0,.45); }
+  header{ display:flex; gap:16px; align-items:center; justify-content:space-between; margin-bottom:16px; }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .logo{ width:44px; height:44px; border-radius:10px;
+         background: conic-gradient(from 210deg,var(--primary),#60a5fa 25%,#a78bfa 55%,#f472b6 85%,var(--primary));
+         box-shadow: inset 0 0 20px rgba(255,255,255,.15); }
+  h1{ margin:0; font-size:1.35rem }
+  .muted{ color:var(--muted); font-size:.95rem }
+  .pill{ padding:6px 10px; border-radius:999px; font-size:.85rem; color:#0b1022;
+         background:linear-gradient(180deg,#e2e8f0,#cbd5e1); border:1px solid #94a3b8; }
+  .progress{ height:8px; background:#0b1020; border-radius:999px; overflow:hidden; border:1px solid #1c2746; margin:8px 0 20px; }
+  .bar{ height:100%; width:0%; background:linear-gradient(90deg,var(--primary), #60a5fa); transition:width .35s ease; }
+  .screen{ display:none } .screen.active{ display:block }
+  .card{ background:rgba(17,24,39,.6); border:1px solid #1f2a44; border-radius:14px; padding:18px; }
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:16px }
+  @media (max-width:760px){ .grid-2{ grid-template-columns:1fr } }
+  .controls{ display:flex; gap:10px; justify-content:space-between; margin-top:18px; flex-wrap:wrap }
+  .controls .right{ margin-left:auto; display:flex; gap:10px }
+  button{
+    background:#0b1020; color:var(--text); border:1px solid #263154; padding:10px 14px; border-radius:10px;
+    cursor:pointer; transition:.2s ease transform,.2s ease background,.2s ease border-color;
+  }
+  button:hover{ transform:translateY(-1px); border-color:#3b4a79 }
+  .btn-primary{ background:linear-gradient(180deg,#0e1a36,#0b1732); border-color:#3553a3 }
+  .btn-accent{ background:linear-gradient(180deg,#08301a,#0a2315); border-color:#177a43 }
+  .btn-danger{ background:linear-gradient(180deg,#330b0b,#230a0a); border-color:#7a1717 }
+  .btn-ghost{ background:transparent }
+  label .req{ color:#f97316; margin-left:4px }
+  input[type="text"]{
+    width:100%; padding:10px 12px; border-radius:10px; border:1px solid #233055; background:#0c1327; color:var(--text);
+  }
+  .question{ border:1px solid #233055; border-radius:12px; padding:14px; margin-bottom:14px; background:#0c1327 }
+  .question legend{ font-weight:600; margin-bottom:8px }
+  .option{ display:flex; gap:10px; align-items:flex-start; padding:8px 10px; border-radius:8px; cursor:pointer }
+  .option:hover{ background:#0f1a37 }
+  .warn{ color:#fbbf24; display:none; margin-top:6px } .warn.active{ display:block }
+  .result{ text-align:center; padding:24px 14px }
+  .icon{ font-size:56px; line-height:1; margin-bottom:8px }
+  .pass{ color:var(--accent) } .fail{ color:var(--accent-2) }
+  details{ background:#0c1327; border:1px solid #233055; border-radius:10px; padding:10px 12px }
+  summary{ cursor:pointer; font-weight:600 }
+  .small{ font-size:.92rem; color:var(--muted) }
+  .foot{ margin-top:16px; text-align:center; color:var(--muted); font-size:.9rem }
+  .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0 }
+
+  /* Records table */
+  .records{ margin-top:18px }
+  table{ width:100%; border-collapse:separate; border-spacing:0 8px }
+  th, td{ text-align:left; padding:10px 12px; font-size:.95rem }
+  thead th{ color:#cbd5e1; font-weight:600; border-bottom:1px solid #223055 }
+  tbody tr{ border:1px solid #223055; background:#0b1329 }
+  tbody tr.pass-row{ background:var(--green-bg); border-color:#1d5b31 }
+  tbody tr.fail-row{ background:var(--red-bg); border-color:#6b1b1b }
+  .chip{ display:inline-flex; align-items:center; gap:6px; padding:2px 8px; border-radius:999px; font-size:.85rem; border:1px solid transparent }
+  .chip.pass{ color:#065f46; background:rgba(16,185,129,.15); border-color:#10b981 }
+  .chip.fail{ color:#991b1b; background:rgba(239,68,68,.15); border-color:#ef4444 }
+  .toolbar{ display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="app" role="application" aria-label="Food Allergy Training App">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Food Allergy Training</h1>
+          <div class="muted">Slides → 5-question quiz → Results → Logged attempts</div>
+        </div>
+      </div>
+      <div class="pill" aria-live="polite" id="stagePill">Stage: Intro</div>
+    </header>
+
+    <div class="progress" aria-hidden="true"><div class="bar" id="progressBar"></div></div>
+
+    <!-- Intro -->
+    <section class="screen active" id="screen-intro">
+      <div class="card">
+        <p class="muted">Enter your name to begin. Your results will be recorded on this device and can be exported as CSV.</p>
+        <div class="grid-2">
+          <div>
+            <label for="fullName">Full Name <span class="req">*</span></label>
+            <input id="fullName" type="text" placeholder="e.g., Jordan Alvarez" autocomplete="name" />
+          </div>
+          <div>
+            <label for="role">Role (optional)</label>
+            <input id="role" type="text" placeholder="e.g., Server" />
+          </div>
+        </div>
+        <ul class="muted" style="margin-top:10px">
+          <li>Estimated time: ~5–7 minutes</li>
+          <li>Passing requirement: all 5 questions correct</li>
+        </ul>
+        <div id="nameWarn" class="warn">Please enter your full name to continue.</div>
+        <div class="controls">
+          <span></span>
+          <div class="right">
+            <button class="btn-primary" id="btnStartSlides">Start Training</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Slides -->
+    <section class="screen" id="screen-slides" aria-labelledby="slidesHeading">
+      <h2 id="slidesHeading" class="sr-only">Training Slides</h2>
+      <div class="card slide" id="slideContainer"></div>
+      <div class="controls">
+        <button id="btnPrevSlide">Back</button>
+        <div class="right">
+          <button id="btnNextSlide" class="btn-primary">Next</button>
+          <button id="btnStartQuiz" class="btn-accent" style="display:none">Start Quiz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz -->
+    <section class="screen" id="screen-quiz" aria-labelledby="quizHeading">
+      <h2 id="quizHeading">Quiz: 5 Questions</h2>
+      <p class="muted">Select one answer per question. All must be answered to submit.</p>
+      <form id="quizForm" class="quiz" novalidate></form>
+      <div class="warn" id="answerWarning">Please answer all questions before submitting.</div>
+      <div class="controls">
+        <button id="btnBackToSlides">Back to Slides</button>
+        <div class="right">
+          <button type="button" id="btnSubmit" class="btn-primary">Submit Quiz</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results + Records -->
+    <section class="screen" id="screen-results" aria-labelledby="resultsHeading">
+      <div class="result card">
+        <h2 id="resultsHeading" class="sr-only">Results</h2>
+        <div class="icon" id="resultIcon" aria-hidden="true">❌</div>
+        <div id="resultText" style="font-size:1.1rem; font-weight:600;">Score: 0/5</div>
+        <div class="small" id="resultNote"></div>
+
+        <div class="review" style="margin-top:16px; text-align:left">
+          <details>
+            <summary>Review answers and explanations</summary>
+            <div id="reviewList" class="small" style="margin-top:10px;"></div>
+          </details>
+        </div>
+
+        <div class="controls" style="justify-content:center; margin-top:18px;">
+          <button id="btnRetake" class="btn-primary">Retake Quiz</button>
+          <button id="btnRestart" class="btn-danger">Restart Training</button>
+        </div>
+      </div>
+
+      <!-- Records table -->
+      <div class="card records">
+        <h3 style="margin:.25rem 0 .5rem">Attempt Records (this device)</h3>
+        <div class="toolbar">
+          <button id="btnDownloadCSV" class="btn-accent">Download CSV</button>
+          <button id="btnCopyCSV" class="btn-primary">Copy CSV</button>
+          <button id="btnClearLogs" class="btn-ghost">Clear Logs</button>
+        </div>
+        <div class="muted" id="recordsHint" style="margin-top:6px">All attempts are saved locally in this browser.</div>
+        <div style="overflow:auto; margin-top:10px">
+          <table id="recordsTable" aria-label="Attempt Records">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Score</th>
+                <th>Status</th>
+                <th>Duration</th>
+              </tr>
+            </thead>
+            <tbody id="recordsBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="foot">Tip: host this file and share the link via a QR code so staff can complete on their phones.</div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------------- Content ---------------- */
+const slides = [
+  { title:"What is a food allergy?",
+    html:`<p>A food allergy is an immune response to a specific food protein. Even tiny amounts can cause a reaction. This is different from an intolerance, which doesn't involve the immune system.</p>
+          <ul><li>Reactions can be rapid and severe.</li><li>Zero tolerance for cross-contact.</li><li>Take every guest statement seriously.</li></ul>` },
+  { title:"The 9 Major Food Allergens (U.S.)",
+    html:`<div class="grid-2">
+            <ul><li>Milk</li><li>Eggs</li><li>Fish (e.g., bass, cod)</li><li>Crustacean shellfish (e.g., shrimp, crab, lobster)</li><li>Tree nuts (e.g., almonds, walnuts, pecans)</li></ul>
+            <ul><li>Peanuts</li><li>Wheat</li><li>Soybeans</li><li>Sesame</li></ul>
+          </div>
+          <p class="muted">Always check current recipes, labels, and vendor information.</p>` },
+  { title:"Cross-Contact",
+    html:`<p>Cross-contact happens when an allergen is unintentionally transferred to a food that should not contain it.</p>
+          <ul><li>Use clean, dedicated utensils and surfaces.</li><li>Wash hands and change gloves.</li><li>Use separate equipment when required.</li></ul>` },
+  { title:"Fryers & Shared Equipment",
+    html:`<p>Shared fryers or grills can transfer allergens between foods.</p>
+          <ul><li>If shellfish is fried in the same oil, fries are <strong>not safe</strong> for a shellfish-allergic guest.</li>
+              <li>Confirm if a dedicated fryer/equipment exists before promising safety.</li></ul>` },
+  { title:"Symptoms & Emergencies",
+    html:`<p>Possible symptoms: hives, swelling, wheezing, chest tightness, vomiting, dizziness, loss of consciousness.</p>
+          <ul><li>Get a manager immediately.</li><li>Call 911 for severe reactions or if epinephrine is used.</li><li>Stay with the guest and follow emergency procedures.</li></ul>` },
+  { title:"Taking the Order Safely",
+    html:`<ul><li>Listen carefully and thank the guest for telling you.</li>
+             <li>Confirm the specific allergen and severity; involve a manager.</li>
+             <li>Check recipes and ingredient lists; do not guess.</li>
+             <li>Prevent cross-contact during prep and service.</li>
+             <li>Clearly mark the ticket as an allergy order.</li></ul>` }
+];
+
+const questions = [
+  { q:"Which of the following is one of the 9 major U.S. food allergens?",
+    options:["Corn","Sesame","Tomato","Beef"], answer:1,
+    explanation:"As of U.S. law, sesame is included among the major allergens." },
+  { q:"What is the best definition of cross-contact?",
+    options:["Cooking food until the center is 165°F","Two staff members touching the same utensil","Allergen proteins unintentionally transferred to a food","A guest sitting near someone eating an allergen"],
+    answer:2, explanation:"Cross-contact occurs when allergen proteins are transferred to a food that should not contain them." },
+  { q:"A guest has a shellfish allergy. Are French fries safe if cooked in the same fryer oil as shrimp?",
+    options:["Yes, high heat destroys allergens","No, shared oil can transfer allergens","Yes, if the fries are cooked longer","Only if the guest signs a waiver"],
+    answer:1, explanation:"Allergen proteins are not reliably destroyed by frying; shared oil is unsafe." },
+  { q:"A guest says they are allergic to peanuts. What should you do first?",
+    options:["Assure them everything is fine without checking","Ask what dishes they like and place the order immediately","Involve a manager and verify ingredients and procedures","Tell them to check the website after they leave"],
+    answer:2, explanation:"Involve a manager, confirm ingredients, and follow the allergy procedure before promising anything." },
+  { q:"A guest shows signs of anaphylaxis (trouble breathing, swelling). What is the correct action?",
+    options:["Offer water and monitor from a distance","Move them outside for fresh air and resume service","Call 911, get a manager, and use epinephrine if available","Wait to see if the symptoms go away"],
+    answer:2, explanation:"Call emergency services at once, involve a manager, and administer epinephrine if available." }
+];
+
+/* --------------- State & Elements --------------- */
+let slideIndex = 0;
+let trainingStartMs = null;
+let user = { name:"", role:"" };
+
+const $ = s => document.querySelector(s);
+const stagePill = $("#stagePill");
+const progressBar = $("#progressBar");
+
+const screens = {
+  intro: $("#screen-intro"),
+  slides: $("#screen-slides"),
+  quiz: $("#screen-quiz"),
+  results: $("#screen-results")
+};
+
+const fullNameInput = $("#fullName");
+const roleInput = $("#role");
+const nameWarn = $("#nameWarn");
+
+function showScreen(name){
+  Object.values(screens).forEach(s => s.classList.remove("active"));
+  screens[name].classList.add("active");
+  stagePill.textContent = "Stage: " + name.charAt(0).toUpperCase() + name.slice(1);
+  if(name === "intro"){ setProgress(0); }
+  if(name === "slides"){ updateSlide(); }
+  if(name === "quiz"){ setProgress(100); }
+  if(name === "results"){ setProgress(100); renderRecordsTable(); }
+}
+
+function setProgress(pct){ progressBar.style.width = Math.max(0,Math.min(100,pct)) + "%"; }
+
+/* --------------- Slides --------------- */
+const slideContainer = $("#slideContainer");
+const btnPrevSlide = $("#btnPrevSlide");
+const btnNextSlide = $("#btnNextSlide");
+const btnStartQuiz = $("#btnStartQuiz");
+
+function updateSlide(){
+  const s = slides[slideIndex];
+  slideContainer.innerHTML = `
+    <h2>${s.title}</h2>
+    <div>${s.html}</div>
+    <div class="muted" style="margin-top:10px;">Slide ${slideIndex+1} of ${slides.length}</div>
+  `;
+  btnPrevSlide.disabled = (slideIndex === 0);
+  btnNextSlide.style.display = (slideIndex < slides.length - 1) ? "" : "none";
+  btnStartQuiz.style.display = (slideIndex === slides.length - 1) ? "" : "none";
+  const pct = Math.round(((slideIndex) / (slides.length)) * 100);
+  setProgress(pct);
+}
+
+/* --------------- Quiz --------------- */
+const quizForm = $("#quizForm");
+const btnSubmit = $("#btnSubmit");
+const answerWarning = $("#answerWarning");
+
+function renderQuiz(){
+  quizForm.innerHTML = "";
+  questions.forEach((item, i) => {
+    const qId = `q${i}`;
+    const field = document.createElement("fieldset");
+    field.className = "question";
+    field.innerHTML = `
+      <legend>Q${i+1}. ${item.q}</legend>
+      ${item.options.map((opt, j) => `
+        <label class="option" for="${qId}_opt${j}">
+          <input type="radio" name="${qId}" id="${qId}_opt${j}" value="${j}" />
+          <span>${opt}</span>
+        </label>
+      `).join("")}
+    `;
+    quizForm.appendChild(field);
+  });
+  answerWarning.classList.remove("active");
+}
+
+function getQuizAnswers(){
+  const answers = [];
+  for(let i=0;i<questions.length;i++){
+    const sel = quizForm.querySelector(`input[name="q${i}"]:checked`);
+    answers.push(sel ? Number(sel.value) : null);
+  }
+  return answers;
+}
+
+function allAnswered(arr){ return arr.every(v => v !== null); }
+
+/* --------------- Results & Logging --------------- */
+const resultIcon = $("#resultIcon");
+const resultText = $("#resultText");
+const resultNote = $("#resultNote");
+const reviewList = $("#reviewList");
+
+function gradeQuiz(){
+  const answers = getQuizAnswers();
+  if(!allAnswered(answers)){
+    answerWarning.classList.add("active");
+    const idx = answers.findIndex(v => v===null);
+    const field = quizForm.querySelectorAll(".question")[idx];
+    field.scrollIntoView({behavior:"smooth", block:"center"});
+    return;
+  }
+
+  let score = 0;
+  const detail = [];
+  answers.forEach((a, i) => {
+    const correct = (a === questions[i].answer);
+    if(correct) score++;
+    detail.push({
+      correct,
+      q: questions[i].q,
+      your: questions[i].options[a],
+      right: questions[i].options[questions[i].answer],
+      why: questions[i].explanation
+    });
+  });
+
+  const passed = (score === questions.length);
+  const endMs = Date.now();
+  const durationMs = endMs - (trainingStartMs ?? endMs);
+
+  // UI
+  resultIcon.textContent = passed ? "✅" : "❌";
+  resultIcon.className = "icon " + (passed ? "pass" : "fail");
+  resultText.textContent = `Score: ${score}/${questions.length}`;
+  resultNote.textContent = passed
+    ? "Passed: all answers correct."
+    : "Not passed: all 5 must be correct. Review and try again.";
+
+  reviewList.innerHTML = detail.map((d, idx) => `
+    <div style="margin:10px 0; padding:10px; border:1px solid ${d.correct ? '#254d34' : '#5a2332'}; border-radius:10px;">
+      <div style="font-weight:600;">Q${idx+1}. ${d.q}</div>
+      <div>Result: ${d.correct ? '<span class="pass">Correct</span>' : '<span class="fail">Incorrect</span>'}</div>
+      ${!d.correct ? `<div>Your answer: ${escapeHTML(d.your)}</div>` : ""}
+      <div>Correct answer: ${escapeHTML(d.right)}</div>
+      <div class="muted">Why: ${escapeHTML(d.why)}</div>
+    </div>
+  `).join("");
+
+  // Log record
+  const now = new Date();
+  const rec = {
+    name: user.name,
+    role: user.role,
+    iso: now.toISOString(),
+    date: now.toLocaleDateString(),
+    time: now.toLocaleTimeString(),
+    score: `${score}/${questions.length}`,
+    status: passed ? "Pass" : "Fail",
+    durationSec: Math.max(1, Math.round(durationMs/1000)),
+  };
+  appendRecord(rec);
+
+  showScreen("results");
+}
+
+/* -------- Records (localStorage) -------- */
+const STORAGE_KEY = "allergy_training_records_v1";
+function loadRecords(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  }catch(e){ return []; }
+}
+function saveRecords(list){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+}
+function appendRecord(rec){
+  const list = loadRecords();
+  list.push(rec);
+  saveRecords(list);
+}
+
+const recordsBody = $("#recordsBody");
+function renderRecordsTable(){
+  const list = loadRecords().slice().reverse(); // newest first
+  recordsBody.innerHTML = list.map(r => `
+    <tr class="${r.status==='Pass' ? 'pass-row' : 'fail-row'}">
+      <td>${escapeHTML(r.name)}</td>
+      <td>${escapeHTML(r.role || '')}</td>
+      <td>${escapeHTML(r.date)}</td>
+      <td>${escapeHTML(r.time)}</td>
+      <td>${escapeHTML(r.score)}</td>
+      <td>
+        <span class="chip ${r.status==='Pass' ? 'pass' : 'fail'}">
+          ${r.status==='Pass' ? '✅ Pass' : '❌ Fail'}
+        </span>
+      </td>
+      <td>${r.durationSec}s</td>
+    </tr>
+  `).join("") || `<tr><td colspan="7" class="muted">No attempts yet.</td></tr>`;
+}
+
+/* -------- CSV -------- */
+function recordsToCSV(){
+  const list = loadRecords();
+  const header = ["Name","Role","Date","Time","Score","Status","Duration_seconds","ISO_Timestamp"];
+  const rows = list.map(r => [r.name, r.role || "", r.date, r.time, r.score, r.status, r.durationSec, r.iso]);
+  return [header, ...rows].map(row => row.map(csvEscape).join(",")).join("\n");
+}
+function csvEscape(val){
+  const s = String(val ?? "");
+  if(/[",\n]/.test(s)){ return `"${s.replace(/"/g,'""')}"`; }
+  return s;
+}
+function downloadCSV(filename, text){
+  const blob = new Blob([text], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* --------------- Events --------------- */
+$("#btnStartSlides").addEventListener("click", () => {
+  const name = (fullNameInput.value || "").trim();
+  if(!name){
+    nameWarn.classList.add("active");
+    fullNameInput.focus();
+    return;
+  }
+  nameWarn.classList.remove("active");
+  user.name = name;
+  user.role = (roleInput.value || "").trim();
+  trainingStartMs = Date.now();
+  showScreen("slides");
+});
+
+btnPrevSlide.addEventListener("click", () => { slideIndex = Math.max(0, slideIndex - 1); updateSlide(); });
+btnNextSlide.addEventListener("click", () => { slideIndex = Math.min(slides.length - 1, slideIndex + 1); updateSlide(); });
+btnStartQuiz.addEventListener("click", () => { showScreen("quiz"); renderQuiz(); });
+$("#btnBackToSlides").addEventListener("click", () => { showScreen("slides"); });
+btnSubmit.addEventListener("click", gradeQuiz);
+
+$("#btnRetake").addEventListener("click", () => { showScreen("quiz"); renderQuiz(); window.scrollTo({top:0, behavior:"smooth"}); });
+$("#btnRestart").addEventListener("click", () => {
+  slideIndex = 0; updateSlide(); showScreen("slides"); window.scrollTo({top:0, behavior:"smooth"});
+  trainingStartMs = Date.now();
+});
+
+$("#btnDownloadCSV").addEventListener("click", () => {
+  const csv = recordsToCSV();
+  const today = new Date().toISOString().split("T")[0];
+  downloadCSV(`AllergyTraining_Records_${today}.csv`, csv);
+});
+$("#btnCopyCSV").addEventListener("click", async () => {
+  try{
+    await navigator.clipboard.writeText(recordsToCSV());
+    flashHint("recordsHint", "CSV copied to clipboard.");
+  }catch(e){
+    flashHint("recordsHint", "Copy failed. Try Download CSV.");
+  }
+});
+$("#btnClearLogs").addEventListener("click", () => {
+  if(confirm("Clear all locally stored attempt records on this device?")){
+    saveRecords([]); renderRecordsTable();
+  }
+});
+
+/* --------------- Utils --------------- */
+function escapeHTML(str){
+  if(typeof str!=="string") return str;
+  return str.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"','&quot;').replaceAll("'","&#039;");
+}
+function flashHint(id, msg){
+  const el = document.getElementById(id);
+  const prev = el.textContent;
+  el.textContent = msg;
+  setTimeout(()=>{ el.textContent = prev; }, 1800);
+}
+
+/* --------------- Init --------------- */
+updateSlide(); // prep first slide
+renderRecordsTable(); // show existing logs if any
+</script>
+</body>
+</html>
